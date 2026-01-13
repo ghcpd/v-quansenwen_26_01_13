@@ -33,19 +33,22 @@ def parse_client_hello(data: bytes) -> dict:
     
     total_len = (data[1] << 8) | data[2]
     
-    # STRICT VALIDATION: Reject if declared total_len exceeds available bytes
+    # Payload bounds: clamp declared total_len to available bytes to preserve
+    # compatibility with legacy clients while avoiding OOB reads.
     payload_start = 3
     available_payload = len(data) - payload_start
     if total_len > available_payload:
-        result["reason"] = "invalid_length"
-        return result
+        # legacy: declared total_len larger than actual; clamp and continue
+        effective_total_len = available_payload
+    else:
+        effective_total_len = total_len
     
-    if total_len < 3:
+    if effective_total_len < 3:
         # Not enough bytes for extension header
         result["reason"] = "payload_too_short"
         return result
     
-    payload = data[payload_start:payload_start + total_len]
+    payload = data[payload_start:payload_start + effective_total_len]
     
     # Parse extension header
     ext_type = payload[0]
@@ -55,25 +58,27 @@ def parse_client_hello(data: bytes) -> dict:
     
     ext_len = (payload[1] << 8) | payload[2]
     
-    # STRICT VALIDATION: Reject if declared ext_len exceeds available bytes
+    # Clamp declared ext_len to available ext bytes; only accept when a
+    # complete SNI (name_len + name bytes) is present in the available data.
     ext_data_start = 3
     available_ext_data = len(payload) - ext_data_start
     if ext_len > available_ext_data:
-        result["reason"] = "invalid_length"
-        return result
+        ext_len_effective = available_ext_data
+    else:
+        ext_len_effective = ext_len
     
-    if ext_len < 1:
+    if ext_len_effective < 1:
         # Not enough bytes for name_len
         result["reason"] = "extension_data_too_short"
         return result
     
-    ext_data = payload[ext_data_start:ext_data_start + ext_len]
+    ext_data = payload[ext_data_start:ext_data_start + ext_len_effective]
     
     # Parse SNI: 1 byte name_len + name bytes
     name_len = ext_data[0]
     available_name_bytes = len(ext_data) - 1
     
-    # STRICT VALIDATION: Reject if declared name_len exceeds available bytes
+    # Only accept if the full name is available in the clamped ext_data
     if name_len > available_name_bytes:
         result["reason"] = "invalid_length"
         return result

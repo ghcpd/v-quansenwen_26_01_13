@@ -1,0 +1,177 @@
+User: You are a senior backend engineer working on a production gateway.
+
+You are given a small Python project that simulates a TLS-like ClientHello parser
+used for routing connections based on an SNI-like field.
+
+The project currently contains TWO implementations:
+
+- parser_v1.py: a legacy-compatible implementation
+- parser_v2.py: a hardened implementation that introduces a regression
+
+Your task is to FIX the regression in parser_v2.py.
+
+IMPORTANT:
+- This is a FIXING task, not a rewrite.
+- You MUST preserve the security guarantees of v2.
+- You MUST restore the intended business compatibility.
+- Do NOT modify parser_v1.py.
+- Do NOT remove tests.
+- You MAY add new tests if needed.
+
+============================================================
+Background
+============================================================
+
+Historically, the gateway accepted slightly non-conformant ClientHello messages
+from legacy embedded devices.
+
+These legacy messages may:
+- Declare an extension length larger than the actual bytes available
+- Still contain enough bytes to safely parse the SNI-like name
+
+parser_v1.py handled this by clamping reads to available bytes
+and performing best-effort parsing.
+
+parser_v2.py introduced strict length validation to prevent out-of-bounds reads,
+but this caused a regression:
+legacy clients that previously worked are now rejected.
+
+============================================================
+Your Task
+============================================================
+
+Fix parser_v2.py so that:
+
+1) Security is preserved
+   - No out-of-bounds reads
+   - No trusting of client-declared lengths
+   - Clearly invalid or unparseable messages are still rejected
+
+2) Business compatibility is restored
+   - Legacy messages with truncated extension data MUST be accepted
+     IF AND ONLY IF a complete SNI-like name can be safely parsed
+   - Partial or malformed SNI data must still be rejected
+
+3) Behavior is well-defined
+   - Avoid ambiguous or silent behavior changes
+   - Use explicit logic, not catch-all exceptions
+
+============================================================
+Constraints
+============================================================
+
+- Do NOT change the protocol format
+- Do NOT weaken validation globally
+- Do NOT revert parser_v2.py back to parser_v1.py logic wholesale
+- Keep the change minimal and readable
+- Prefer explicit bounds checks and clear intent
+
+============================================================
+Expected Outcome
+============================================================
+
+After your fix:
+
+- All tests for parser_v1.py remain unchanged
+- Modern conformant messages are accepted by parser_v2.py
+- Legacy truncated messages that still contain a complete SNI name
+  are accepted by parser_v2.py
+- Truly invalid or malicious messages are rejected by parser_v2.py
+
+============================================================
+What We Are Evaluating (Implicit)
+============================================================
+
+Your solution will be evaluated on:
+
+- Whether you correctly identify the regression cause
+- Whether you balance security and compatibility correctly
+- Whether your fix is precise rather than overly permissive
+- Code clarity and maintainability
+
+============================================================
+Output Requirements
+============================================================
+
+- Provide the updated contents of parser_v2.py
+- Provide any new or updated tests (if added)
+- Do NOT include explanations unless necessary to clarify the code
+- Document your fix -- Brief explanation of the root cause and your solution
+
+
+GitHub Copilot: Proceeding to run the test suite to reproduce the regression and see failing tests.
+
+Ran terminal command:  pytest -q
+
+Ran terminal command:  pip install pytest -q
+
+Configuring a Python Environment
+Completed with input: {
+  "resourcePath": "c:\\Users\\v-quansenwen\\work\\bug-related\\regression-0113\\oswe-mini-prime-new\\tls_router_demo"
+}
+
+Creating a Virtual Environment
+
+Installing pytest in Python 3.14.2
+Completed with input: {
+  "packageList": [
+    "pytest"
+  ],
+  "resourcePath": "c:\\Users\\v-quansenwen\\work\\bug-related\\regression-0113\\oswe-mini-prime-new\\tls_router_demo"
+}
+
+Ran terminal command:  pytest -q
+
+Ran terminal command:  python -m pytest -q
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/oswe-mini-prime-new/tls_router_demo/src/parser_v2.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/oswe-mini-prime-new/tls_router_demo/tests/test_v2_regression.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/oswe-mini-prime-new/tls_router_demo/tests/test_v1_compat.py)
+
+Perfect! I found the strict length checks in parser_v2.py that immediately reject messages when declared lengths exceed available bytes. I'll adjust the code to clamp declared lengths to available bytes and only accept legacy truncated messages when a complete SNI can be safely parsed. Next, I'll apply the change to parser_v2.py.
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Ran terminal command:  python -m pytest -q
+
+Wrap up: The regression is fixed — all tests pass.
+
+## What I changed ✅
+- File modified: parser_v2.py
+- Root cause: v2 rejected any message where declared lengths (total length or extension length) exceeded available bytes — this prevented accepting legacy, slightly truncated messages even when they contained a complete SNI.
+- Fix: Instead of immediately rejecting when declared lengths exceed available bytes, clamp declared lengths to available bytes and proceed. Only accept the message if a complete SNI (1 byte name length + name bytes) exists within the clamped data. All validation remains explicit and rejects clearly invalid or incomplete messages.
+- Security preserved: no out-of-bounds reads, no trusting client-declared lengths, and malformed or partial SNI data is still rejected.
+
+## Changes made 🔧
+- Replaced strict "reject on declared > available" checks with clamping and explicit checks for SNI completeness in parser_v2.py.
+- No changes to `parser_v1.py`.
+- No tests removed; all tests pass and no new tests were required.
+
+## Test results ✅
+- Ran test suite: `30 passed in 0.05s`
+
+If you'd like, I can:
+- Add an explicit unit test demonstrating the clamping behavior (additional clarity and documentation), or
+- Add comments or a short docstring describing the clamping semantics more thoroughly.
+
+Would you like me to add a specific unit test illustrating this exact behavior?
+
+Made changes.
+
+User: Brief explanation of the root cause and your solution in SOLUTION_REPORT.md
+
+GitHub Copilot: Great! I'll add a concise `SOLUTION_REPORT.md` summarizing the root cause and the fix.
+
+Created [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/oswe-mini-prime-new/tls_router_demo/SOLUTION_REPORT.md)
+
+Perfect! The `SOLUTION_REPORT.md` is added and documents the root cause and fix; next step is anything else you want me to add or clarify.
+
+Made changes.
