@@ -33,21 +33,20 @@ def parse_client_hello(data: bytes) -> dict:
     
     total_len = (data[1] << 8) | data[2]
     
-    # STRICT VALIDATION: Reject if declared total_len exceeds available bytes
+    # Allow legacy clients that declare a larger total_len than the
+    # actual payload, but never read past the buffer. Clamp the declared
+    # length to the available bytes so we can perform best-effort parsing
+    # while still avoiding out-of-bounds reads.
     payload_start = 3
     available_payload = len(data) - payload_start
-    if total_len > available_payload:
-        result["reason"] = "invalid_length"
-        return result
-    
-    if total_len < 3:
+    effective_total_len = min(total_len, available_payload)
+
+    if effective_total_len < 3:
         # Not enough bytes for extension header
         result["reason"] = "payload_too_short"
         return result
-    
-    payload = data[payload_start:payload_start + total_len]
-    
-    # Parse extension header
+
+    payload = data[payload_start:payload_start + effective_total_len]    # Parse extension header
     ext_type = payload[0]
     if ext_type != 0x00:
         result["reason"] = "unsupported_extension"
@@ -55,21 +54,20 @@ def parse_client_hello(data: bytes) -> dict:
     
     ext_len = (payload[1] << 8) | payload[2]
     
-    # STRICT VALIDATION: Reject if declared ext_len exceeds available bytes
+    # Allow declared ext_len to be larger than the bytes we actually
+    # received, but clamp to the available extension bytes. This preserves
+    # compatibility with legacy devices that over-declare the extension
+    # length while still avoiding any out-of-bounds reads.
     ext_data_start = 3
     available_ext_data = len(payload) - ext_data_start
-    if ext_len > available_ext_data:
-        result["reason"] = "invalid_length"
-        return result
-    
-    if ext_len < 1:
+    effective_ext_len = min(ext_len, available_ext_data)
+
+    if effective_ext_len < 1:
         # Not enough bytes for name_len
         result["reason"] = "extension_data_too_short"
         return result
-    
-    ext_data = payload[ext_data_start:ext_data_start + ext_len]
-    
-    # Parse SNI: 1 byte name_len + name bytes
+
+    ext_data = payload[ext_data_start:ext_data_start + effective_ext_len]    # Parse SNI: 1 byte name_len + name bytes
     name_len = ext_data[0]
     available_name_bytes = len(ext_data) - 1
     
