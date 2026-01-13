@@ -33,19 +33,17 @@ def parse_client_hello(data: bytes) -> dict:
     
     total_len = (data[1] << 8) | data[2]
     
-    # STRICT VALIDATION: Reject if declared total_len exceeds available bytes
+    # Calculate available payload bytes and clamp declared length
     payload_start = 3
     available_payload = len(data) - payload_start
-    if total_len > available_payload:
-        result["reason"] = "invalid_length"
-        return result
+    effective_payload_len = min(total_len, available_payload)
     
-    if total_len < 3:
+    if effective_payload_len < 3:
         # Not enough bytes for extension header
         result["reason"] = "payload_too_short"
         return result
     
-    payload = data[payload_start:payload_start + total_len]
+    payload = data[payload_start:payload_start + effective_payload_len]
     
     # Parse extension header
     ext_type = payload[0]
@@ -55,19 +53,17 @@ def parse_client_hello(data: bytes) -> dict:
     
     ext_len = (payload[1] << 8) | payload[2]
     
-    # STRICT VALIDATION: Reject if declared ext_len exceeds available bytes
+    # Calculate available extension data and clamp declared length
     ext_data_start = 3
     available_ext_data = len(payload) - ext_data_start
-    if ext_len > available_ext_data:
-        result["reason"] = "invalid_length"
-        return result
+    effective_ext_len = min(ext_len, available_ext_data)
     
-    if ext_len < 1:
+    if effective_ext_len < 1:
         # Not enough bytes for name_len
         result["reason"] = "extension_data_too_short"
         return result
     
-    ext_data = payload[ext_data_start:ext_data_start + ext_len]
+    ext_data = payload[ext_data_start:ext_data_start + effective_ext_len]
     
     # Parse SNI: 1 byte name_len + name bytes
     name_len = ext_data[0]

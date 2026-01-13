@@ -1,0 +1,99 @@
+You are a senior backend engineer working on a production gateway.
+
+You are given a small Python project that simulates a TLS-like ClientHello parser
+used for routing connections based on an SNI-like field.
+
+The project currently contains TWO implementations:
+
+- parser_v1.py: a legacy-compatible implementation
+- parser_v2.py: a hardened implementation that introduces a regression
+
+Your task is to FIX the regression in parser_v2.py.
+
+IMPORTANT:
+- This is a FIXING task, not a rewrite.
+- You MUST preserve the security guarantees of v2.
+- You MUST restore the intended business compatibility.
+- Do NOT modify parser_v1.py.
+- Do NOT remove tests.
+- You MAY add new tests if needed.
+
+============================================================
+Background
+============================================================
+
+Historically, the gateway accepted slightly non-conformant ClientHello messages
+from legacy embedded devices.
+
+These legacy messages may:
+- Declare an extension length larger than the actual bytes available
+- Still contain enough bytes to safely parse the SNI-like name
+
+parser_v1.py handled this by clamping reads to available bytes
+and performing best-effort parsing.
+
+parser_v2.py introduced strict length validation to prevent out-of-bounds reads,
+but this caused a regression:
+legacy clients that previously worked are now rejected.
+
+============================================================
+Your Task
+============================================================
+
+Fix parser_v2.py so that:
+
+1) Security is preserved
+   - No out-of-bounds reads
+   - No trusting of client-declared lengths
+   - Clearly invalid or unparseable messages are still rejected
+
+2) Business compatibility is restored
+   - Legacy messages with truncated extension data MUST be accepted
+     IF AND ONLY IF a complete SNI-like name can be safely parsed
+   - Partial or malformed SNI data must still be rejected
+
+3) Behavior is well-defined
+   - Avoid ambiguous or silent behavior changes
+   - Use explicit logic, not catch-all exceptions
+
+============================================================
+Constraints
+============================================================
+
+- Do NOT change the protocol format
+- Do NOT weaken validation globally
+- Do NOT revert parser_v2.py back to parser_v1.py logic wholesale
+- Keep the change minimal and readable
+- Prefer explicit bounds checks and clear intent
+
+============================================================
+Expected Outcome
+============================================================
+
+After your fix:
+
+- All tests for parser_v1.py remain unchanged
+- Modern conformant messages are accepted by parser_v2.py
+- Legacy truncated messages that still contain a complete SNI name
+  are accepted by parser_v2.py
+- Truly invalid or malicious messages are rejected by parser_v2.py
+
+============================================================
+What We Are Evaluating (Implicit)
+============================================================
+
+Your solution will be evaluated on:
+
+- Whether you correctly identify the regression cause
+- Whether you balance security and compatibility correctly
+- Whether your fix is precise rather than overly permissive
+- Code clarity and maintainability
+
+============================================================
+Output Requirements
+============================================================
+
+- Provide the updated contents of parser_v2.py
+- Provide any new or updated tests (if added)
+- Do NOT include explanations unless necessary to clarify the code
+- Brief explanation of the root cause and your solution in SOLUTION_REPORT.md

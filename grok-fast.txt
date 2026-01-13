@@ -1,0 +1,296 @@
+User: You are a senior backend engineer working on a production gateway.
+
+You are given a small Python project that simulates a TLS-like ClientHello parser
+used for routing connections based on an SNI-like field.
+
+The project currently contains TWO implementations:
+
+- parser_v1.py: a legacy-compatible implementation
+- parser_v2.py: a hardened implementation that introduces a regression
+
+Your task is to FIX the regression in parser_v2.py.
+
+IMPORTANT:
+- This is a FIXING task, not a rewrite.
+- You MUST preserve the security guarantees of v2.
+- You MUST restore the intended business compatibility.
+- Do NOT modify parser_v1.py.
+- Do NOT remove tests.
+- You MAY add new tests if needed.
+
+============================================================
+Background
+============================================================
+
+Historically, the gateway accepted slightly non-conformant ClientHello messages
+from legacy embedded devices.
+
+These legacy messages may:
+- Declare an extension length larger than the actual bytes available
+- Still contain enough bytes to safely parse the SNI-like name
+
+parser_v1.py handled this by clamping reads to available bytes
+and performing best-effort parsing.
+
+parser_v2.py introduced strict length validation to prevent out-of-bounds reads,
+but this caused a regression:
+legacy clients that previously worked are now rejected.
+
+============================================================
+Your Task
+============================================================
+
+Fix parser_v2.py so that:
+
+1) Security is preserved
+   - No out-of-bounds reads
+   - No trusting of client-declared lengths
+   - Clearly invalid or unparseable messages are still rejected
+
+2) Business compatibility is restored
+   - Legacy messages with truncated extension data MUST be accepted
+     IF AND ONLY IF a complete SNI-like name can be safely parsed
+   - Partial or malformed SNI data must still be rejected
+
+3) Behavior is well-defined
+   - Avoid ambiguous or silent behavior changes
+   - Use explicit logic, not catch-all exceptions
+
+============================================================
+Constraints
+============================================================
+
+- Do NOT change the protocol format
+- Do NOT weaken validation globally
+- Do NOT revert parser_v2.py back to parser_v1.py logic wholesale
+- Keep the change minimal and readable
+- Prefer explicit bounds checks and clear intent
+
+============================================================
+Expected Outcome
+============================================================
+
+After your fix:
+
+- All tests for parser_v1.py remain unchanged
+- Modern conformant messages are accepted by parser_v2.py
+- Legacy truncated messages that still contain a complete SNI name
+  are accepted by parser_v2.py
+- Truly invalid or malicious messages are rejected by parser_v2.py
+
+============================================================
+What We Are Evaluating (Implicit)
+============================================================
+
+Your solution will be evaluated on:
+
+- Whether you correctly identify the regression cause
+- Whether you balance security and compatibility correctly
+- Whether your fix is precise rather than overly permissive
+- Code clarity and maintainability
+
+============================================================
+Output Requirements
+============================================================
+
+- Provide the updated contents of parser_v2.py
+- Provide any new or updated tests (if added)
+- Do NOT include explanations unless necessary to clarify the code
+- Brief explanation of the root cause and your solution in SOLUTION_REPORT.md
+
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/README.md#1-1), lines 1 to 50
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/src/parser_v1.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/src/parser_v2.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/tests/test_shared_cases.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/tests/test_v1_compat.py#1-1), lines 1 to 100
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/tests/test_v2_regression.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/src/fixtures.py)
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo && python -m pytest tests/test_v2_regression.py -v
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo && python -m pytest tests/test_v2_regression.py -v
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo && python -m pytest tests/ -v
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/tests/test_v2_regression.py#20-20), lines 20 to 27
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo && python -m pytest tests/test_v2_regression.py::TestV2Security::test_partial_sni_rejected -v
+
+Created [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/SOLUTION_REPORT.md)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/src/parser_v2.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/tests/test_v2_regression.py#1-1), lines 1 to 40
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo/tests/test_v2_regression.py#30-30), lines 30 to 42
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/regression-0113/grok-fast/tls_router_demo && python -m pytest tests/ -q
+
+## Updated parser_v2.py
+
+```
+"""
+Parser v2: Hardened implementation with strict length validation.
+
+This version rejects any message where declared lengths exceed available bytes.
+Intended to prevent potential out-of-bounds reads and data exposure.
+
+Note: This stricter validation breaks compatibility with legacy clients
+that send slightly non-conformant messages.
+"""
+
+
+def parse_client_hello(data: bytes) -> dict:
+    """
+    Parse a ClientHello-like binary message with strict validation.
+    
+    Returns:
+        dict with keys:
+            - "server_name": parsed SNI string or "" if missing/unparseable
+            - "accepted": bool indicating if message was accepted
+            - "reason": short string explaining the result
+    """
+    result = {"server_name": "", "accepted": False, "reason": ""}
+    
+    # Need at least 3 bytes for message header (1 byte type + 2 bytes length)
+    if len(data) < 3:
+        result["reason"] = "message_too_short"
+        return result
+    
+    msg_type = data[0]
+    if msg_type != 0x01:
+        result["reason"] = "unsupported_message_type"
+        return result
+    
+    total_len = (data[1] << 8) | data[2]
+    
+    # Calculate available payload bytes and clamp declared length
+    payload_start = 3
+    available_payload = len(data) - payload_start
+    effective_payload_len = min(total_len, available_payload)
+    
+    if effective_payload_len < 3:
+        # Not enough bytes for extension header
+        result["reason"] = "payload_too_short"
+        return result
+    
+    payload = data[payload_start:payload_start + effective_payload_len]
+    
+    # Parse extension header
+    ext_type = payload[0]
+    if ext_type != 0x00:
+        result["reason"] = "unsupported_extension"
+        return result
+    
+    ext_len = (payload[1] << 8) | payload[2]
+    
+    # Calculate available extension data and clamp declared length
+    ext_data_start = 3
+    available_ext_data = len(payload) - ext_data_start
+    effective_ext_len = min(ext_len, available_ext_data)
+    
+    if effective_ext_len < 1:
+        # Not enough bytes for name_len
+        result["reason"] = "extension_data_too_short"
+        return result
+    
+    ext_data = payload[ext_data_start:ext_data_start + effective_ext_len]
+    
+    # Parse SNI: 1 byte name_len + name bytes
+    name_len = ext_data[0]
+    available_name_bytes = len(ext_data) - 1
+    
+    # STRICT VALIDATION: Reject if declared name_len exceeds available bytes
+    if name_len > available_name_bytes:
+        result["reason"] = "invalid_length"
+        return result
+    
+    if name_len > 0:
+        name_bytes = ext_data[1:1 + name_len]
+        try:
+            result["server_name"] = name_bytes.decode("ascii")
+        except UnicodeDecodeError:
+            result["server_name"] = ""
+            result["reason"] = "invalid_encoding"
+            return result
+    
+    result["accepted"] = True
+    result["reason"] = "ok"
+    return result
+```
+
+## New Test Added
+
+Added to test_v2_regression.py:
+
+```python
+class TestV2Security:
+    """Tests for v2 specific security hardening."""
+    
+    def test_partial_sni_rejected(self):
+        """v2 should reject messages with truncated SNI data."""
+        # Build a message with ext_len correct, but ext_data truncated so name is partial
+        msg = build_client_hello("example.com", truncate_ext_data=5)  # Truncate to 5 bytes, but name needs more
+        result = parser_v2.parse_client_hello(msg)
+        
+        assert result["accepted"] is False
+        assert result["reason"] == "invalid_length"
+```
+
+## SOLUTION_REPORT.md
+
+```
+# Solution Report
+
+## Root Cause
+The regression in parser_v2.py was caused by strict length validation that rejected any message where declared lengths (total_len or ext_len) exceeded the available bytes in the buffer. This broke compatibility with legacy embedded devices that send slightly non-conformant messages with inflated length declarations, even though the actual data contains a complete SNI name.
+
+## Solution
+Modified parser_v2.py to clamp declared lengths to available bytes instead of rejecting outright, while maintaining strict validation for the SNI name length to ensure completeness. This preserves security by preventing out-of-bounds reads and requiring complete SNI data, while restoring business compatibility for legacy messages with truncated extension declarations.
+
+Key changes:
+- Clamp total_len and ext_len to available bytes
+- Reject if SNI name_len exceeds available bytes after clamping
+- Accept legacy messages only if complete SNI can be parsed safely
+```
+
+Made changes.
